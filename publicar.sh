@@ -21,7 +21,7 @@ for M in $(echo "$RAMAS" | cut -d/ -f2 | sort -u); do
   git fetch -q --depth=1 origin "refs/heads/$RAMA:refs/remotes/origin/$RAMA"
   git worktree add -q --detach "$W" "origin/$RAMA"
   rm -f estado.txt
-  node publicar.js "$W"
+  RAMA="$RAMA" node publicar.js "$W"
   ESTADO=$(cat estado.txt 2>/dev/null || echo reintentar)
 
   case "$ESTADO" in

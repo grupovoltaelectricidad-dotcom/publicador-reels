@@ -43,15 +43,48 @@ async function subirBinario(url, token, buf) {
   return t;
 }
 
-async function instagram(c, info, buf) {
-  const cont = await graph('POST', `/${c.ig_id}/media`, {
-    media_type: 'REELS',
-    upload_type: 'resumable',
-    caption: info.texto || '',
-    share_to_feed: 'true',
-    access_token: c.page_token
-  });
-  await subirBinario(`https://rupload.facebook.com/ig-api-upload/${V}/${cont.id}`, c.page_token, buf);
+async function subirPorUrl(url, token, fileUrl) {
+  const r = await fetch(url, { method: 'POST', headers: { Authorization: `OAuth ${token}`, file_url: fileUrl } });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`Subida por URL (HTTP ${r.status}): ${t.slice(0, 300)}`);
+  return t;
+}
+
+// Tres formas de entregar el vídeo a Instagram; si una falla se prueba la siguiente con un contenedor nuevo.
+async function instagram(c, info, buf, nombre) {
+  const urlPublica = process.env.GITHUB_REPOSITORY && process.env.RAMA
+    ? `https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/refs/heads/${process.env.RAMA}/${nombre}`
+    : null;
+  const formas = [
+    ['binario', id => subirBinario(`https://rupload.facebook.com/ig-api-upload/${V}/${id}`, c.page_token, buf)],
+    ['binario-sin-version', id => subirBinario(`https://rupload.facebook.com/ig-api-upload/${id}`, c.page_token, buf)]
+  ];
+  if (urlPublica) formas.push(['enlace', id => subirPorUrl(`https://rupload.facebook.com/ig-api-upload/${V}/${id}`, c.page_token, urlPublica)]);
+
+  let cont, ultimo;
+  for (const [nombreForma, subir] of formas) {
+    cont = await graph('POST', `/${c.ig_id}/media`, {
+      media_type: 'REELS',
+      upload_type: 'resumable',
+      caption: info.texto || '',
+      share_to_feed: 'true',
+      access_token: c.page_token
+    });
+    try { await subir(cont.id); log(`  Instagram: vídeo entregado (${nombreForma})`); ultimo = null; break; }
+    catch (e) { ultimo = e; log(`  Instagram: falló la forma ${nombreForma}: ${e.message}`); }
+  }
+  if (ultimo) {
+    if (!urlPublica) throw ultimo;
+    // Último recurso: Instagram descarga el vídeo desde el enlace público
+    log('  Instagram: probando con video_url');
+    cont = await graph('POST', `/${c.ig_id}/media`, {
+      media_type: 'REELS',
+      video_url: urlPublica,
+      caption: info.texto || '',
+      share_to_feed: 'true',
+      access_token: c.page_token
+    });
+  }
   for (let i = 0; ; i++) {
     await sleep(10000);
     const s = await graph('GET', `/${cont.id}`, { fields: 'status_code,status', access_token: c.page_token });
@@ -104,7 +137,7 @@ async function facebook(c, info, buf) {
       if (info.hecho[red]) { log(`${red}: ya publicado antes (${info.hecho[red]})`); continue; }
       try {
         log(`Publicando en ${red}…`);
-        info.hecho[red] = await (red === 'instagram' ? instagram : facebook)(c, info, buf);
+        info.hecho[red] = await (red === 'instagram' ? instagram : facebook)(c, info, buf, nombre);
         log(`OK ${red}: ${info.hecho[red]}`);
       } catch (e) {
         fallo = true;
