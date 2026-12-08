@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#00463c">
+<title>Publicador de reels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo, directa, sin adornos
+   IDEA: panel de salidas de una estación: vídeos en cola con su hora
+   PICTURE: la cola misma, con horas grandes colgadas a la izquierda
+   COLOUR and TYPE: verde profundo #00463c, blanco, lima #e6f5c8, coral para fallos; Inter Tight + Inter
+   LAYOUT: una columna, cabecera verde, pestañas, tarjetas sin marco */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1714);--ink:light-dark(#10201c,#e8f2ee);--mut:light-dark(#5b6b66,#93a7a0);--line:light-dark(#dfe7e4,#22332e);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--card:light-dark(#f4f8f6,#14211d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:10px;border:0;padding:0 16px;font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.pri{background:var(--g);color:#fff}.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}.dan{background:transparent;color:var(--coral);padding:0 8px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 80px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--g);color:#fff;padding:20px 16px 0}
+header .in{max-width:720px;margin:0 auto}
+header h1{font-size:30px}
+header p{margin:4px 0 14px;color:var(--lime);font-size:15px}
+nav{display:flex;gap:4px}
+nav button{background:transparent;color:#cfe3dc;border-radius:10px 10px 0 0;padding:0 18px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.msg{margin:14px 0;padding:12px 14px;border-radius:10px;background:var(--lime);color:#10201c;font-size:15px}
+.msg.err{background:#ffe1dc}
+.msg:empty{display:none}
+</style>
+<header><div class="in">
+  <h1>Publicador de reels</h1>
+  <p id="sub">Instagram y Facebook, solos y a su hora</p>
+  <nav role="tablist">
+    <button role="tab" data-t="subir" aria-selected="true">Subir</button>
+    <button role="tab" data-t="cola" aria-selected="false">Cola</button>
+    <button role="tab" data-t="ajustes" aria-selected="false">Ajustes</button>
+  </nav>
+</div></header>
+
+<div class="wrap">
+<div id="msg" class="msg" role="status"></div>
+
+<style>
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.chk{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
+.chk label{display:flex;align-items:center;gap:8px;margin:0;font-weight:400}
+.chk input{width:22px;height:22px}
+.pick{display:block;margin-top:18px;padding:26px 16px;border:2px dashed var(--line);border-radius:14px;text-align:center;font-weight:600;cursor:pointer}
+.pick input{display:none}
+.vid{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.vid video{width:96px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#000}
+.vid textarea{min-height:110px}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--g)}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+</style>
+<section id="subir">
+  <div class="row">
+    <div><label for="marca">Marca</label><select id="marca"></select></div>
+    <div><label>Publicar en</label>
+      <div class="chk"><label><input type="checkbox" id="rIg" checked> Instagram</label><label><input type="checkbox" id="rFb" checked> Facebook</label></div>
+    </div>
+  </div>
+  <label for="comun">Texto que se añade a todos (hashtags, enlace…)</label>
+  <textarea id="comun" rows="2" placeholder="#electricista #reformas"></textarea>
+  <label class="pick">＋ Elegir vídeos<input type="file" id="files" accept="video/*" multiple></label>
+  <p class="hint">Verticales 9:16, MP4 o MOV, menos de 90 s y menos de 100 MB cada uno.</p>
+  <div id="nuevos"></div>
+  <div class="acts" id="actsSubir" hidden>
+    <button class="pri" id="btnSubir">Añadir a la cola</button>
+    <button class="sec" id="btnLimpiar">Quitar todos</button>
+  </div>
+</section>
+
+<style>
+.hora{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.hora b{font-family:"Inter Tight",sans-serif;font-size:22px;line-height:1.1;white-space:nowrap}
+.hora small{display:block;color:var(--mut);font-size:13px;white-space:nowrap}
+.hora p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:20px;background:var(--card);border:1px solid var(--line);margin:4px 4px 0 0}
+.fallo{color:var(--coral);font-size:14px;margin-top:4px}
+h2{font-size:22px;margin:22px 0 4px}
+.vacio{color:var(--mut);padding:18px 0}
+</style>
+<section id="cola" hidden>
+  <div class="acts" style="margin-top:4px">
+    <button class="sec" id="btnRecargar">Actualizar</button>
+    <button class="pri" id="btnAhora">Publicar ahora</button>
+  </div>
+  <p class="hint" id="horario"></p>
+  <div id="lista"><p class="vacio">Cargando…</p></div>
+</section>
+
+<style>
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto;font-size:13px;white-space:pre-wrap;word-break:break-all}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:10px}
+summary{font-weight:600;cursor:pointer;min-height:44px;display:flex;align-items:center}
+ol{padding-left:20px}ol li{margin:6px 0}
+</style>
+<section id="ajustes" hidden>
+  <h2>GitHub</h2>
+  <div class="row">
+    <div><label for="owner">Usuario</label><input id="owner" autocomplete="off"></div>
+    <div><label for="repo">Repositorio</label><input id="repo" autocomplete="off"></div>
+  </div>
+  <label for="token">Token de GitHub</label>
+  <input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
+  <p class="hint">Se guarda solo en este móvil. Token de grano fino, solo para este repositorio, con permisos Contents y Actions en lectura y escritura.</p>
+  <label for="marcas">Marcas (separadas por comas)</label>
+  <input id="marcas" autocomplete="off">
+  <div class="acts"><button class="pri" id="btnGuardar">Guardar</button></div>
+
+  <details>
+    <summary>Conectar Instagram y Facebook (una vez)</summary>
+    <ol>
+      <li>En <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Graph API Explorer</a> elige tu app y pulsa «Generate Access Token» con estos permisos: <code>pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish, business_management</code>.</li>
+      <li>Pega aquí ese token, el ID y la clave secreta de la app (Configuración de la app → Básica).</li>
+      <li>Pulsa «Generar» y copia el resultado en el secreto <b>META_CUENTAS</b> del repositorio.</li>
+    </ol>
+    <label for="mApp">ID de la app</label><input id="mApp" inputmode="numeric" autocomplete="off">
+    <label for="mSec">Clave secreta de la app</label><input id="mSec" type="password" autocomplete="off">
+    <label for="mTok">Token del Explorer</label><input id="mTok" type="password" autocomplete="off">
+    <div class="acts"><button class="pri" id="btnMeta">Generar</button></div>
+    <div id="metaOut"></div>
+  </details>
+</section>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const LS = 'publicador.v1';
+const cfg = { owner: 'grupovoltaelectricidad-dotcom', repo: 'publicador-reels', token: '', marcas: 'grupoelec, grupoflow', comun: {} };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch (e) {} };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const marcas = () => cfg.marcas.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const aviso = (t, err) => { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); };
+const API = () => `https://api.github.com/repos/${cfg.owner}/${cfg.repo}`;
+const HDR = () => ({ Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
+
+async function gh(method, path, body) {
+  if (!cfg.token) throw new Error('Falta el token de GitHub (pestaña Ajustes).');
+  const r = await fetch(API() + path, { method, headers: { ...HDR(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  if (r.status === 204) return null;
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || 'Error ' + r.status);
+  return j;
+}
+const b64aTexto = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
+
+/* ---------- pestañas ---------- */
+function tab(t) {
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
+  ['subir', 'cola', 'ajustes'].forEach(id => $('#' + id).hidden = id !== t);
+  aviso('');
+  if (t === 'cola') cargarCola();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => tab(b.dataset.t));
+
+/* ---------- subir ---------- */
+let pend = [];
+function pintarMarcas() {
+  $('#marca').innerHTML = marcas().map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  $('#comun').value = cfg.comun[$('#marca').value] || '';
+}
+$('#marca').onchange = () => { $('#comun').value = cfg.comun[$('#marca').value] || ''; };
+$('#comun').oninput = () => { cfg.comun[$('#marca').value] = $('#comun').value; save(); };
+
+$('#files').onchange = e => {
+  for (const f of e.target.files) pend.push({ f, url: URL.createObjectURL(f), texto: '' });
+  e.target.value = '';
+  pintarPend();
+};
+function pintarPend() {
+  $('#nuevos').innerHTML = pend.map((p, i) => `
+    <div class="vid">
+      <video src="${p.url}" muted playsinline preload="metadata"></video>
+      <div>
+        <textarea data-i="${i}" placeholder="Texto del reel">${esc(p.texto)}</textarea>
+        <div class="hint">${esc(p.f.name)} · ${(p.f.size / 1048576).toFixed(1)} MB <button class="dan" data-q="${i}">Quitar</button></div>
+        <div class="bar"><i id="bar${i}"></i></div>
+      </div>
+    </div>`).join('');
+  $('#actsSubir').hidden = !pend.length;
+  $('#nuevos').querySelectorAll('textarea').forEach(t => t.oninput = () => pend[t.dataset.i].texto = t.value);
+  $('#nuevos').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { URL.revokeObjectURL(pend[b.dataset.q].url); pend.splice(b.dataset.q, 1); pintarPend(); });
+}
+$('#btnLimpiar').onclick = () => { pend.forEach(p => URL.revokeObjectURL(p.url)); pend = []; pintarPend(); };
+
+const aBase64 = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => ko(new Error('No se pudo leer el vídeo')); r.readAsDataURL(f); });
+function subirBlob(b64, onp) {
+  return new Promise((ok, ko) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', API() + '/git/blobs');
+    const h = HDR(); for (const k in h) x.setRequestHeader(k, h[k]);
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.upload.onprogress = e => e.lengthComputable && onp(e.loaded / e.total);
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} x.status < 300 ? ok(j.sha) : ko(new Error(j.message || 'Error ' + x.status)); };
+    x.onerror = () => ko(new Error('Sin conexión'));
+    x.send(JSON.stringify({ content: b64, encoding: 'base64' }));
+  });
+}
+const dos = n => String(n).padStart(2, '0');
+function sello(i) {
+  const d = new Date();
+  return `${d.getFullYear()}${dos(d.getMonth() + 1)}${dos(d.getDate())}-${dos(d.getHours())}${dos(d.getMinutes())}${dos(d.getSeconds())}-${dos(i)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+$('#btnSubir').onclick = async () => {
+  const marca = $('#marca').value;
+  const redes = [$('#rIg').checked && 'instagram', $('#rFb').checked && 'facebook'].filter(Boolean);
+  if (!redes.length) return aviso('Marca al menos una red.', true);
+  if (!marca) return aviso('Añade una marca en Ajustes.', true);
+  const comun = $('#comun').value.trim();
+  $('#btnSubir').disabled = true;
+  let hechos = 0;
+  try {
+    for (let i = 0; i < pend.length; i++) {
+      const p = pend[i];
+      if (p.f.size > 95 * 1048576) throw new Error(`${p.f.name} pasa de 95 MB`);
+      aviso(`Subiendo ${i + 1} de ${pend.length}…`);
+      const sha = await subirBlob(await aBase64(p.f), v => { const b = $('#bar' + i); if (b) b.style.width = Math.round(v * 100) + '%'; });
+      const ext = (p.f.name.split('.').pop() || 'mp4').toLowerCase();
+      const info = { marca, redes, texto: [p.texto.trim(), comun].filter(Boolean).join('\n\n'), subido: new Date().toISOString(), archivo: p.f.name };
+      const tree = await gh('POST', '/git/trees', { tree: [
+        { path: 'video.' + ext, mode: '100644', type: 'blob', sha },
+        { path: 'info.json', mode: '100644', type: 'blob', content: JSON.stringify(info, null, 2) }
+      ] });
+      const id = sello(i);
+      const com = await gh('POST', '/git/commits', { message: `Cola ${marca}: ${p.f.name}`, tree: tree.sha, parents: [] });
+      await gh('POST', '/git/refs', { ref: `refs/heads/cola/${marca}/${id}`, sha: com.sha });
+      hechos++;
+    }
+    pend.forEach(p => URL.revokeObjectURL(p.url)); pend = []; pintarPend();
+    aviso(`${hechos} vídeo(s) añadidos a la cola de ${marca}.`);
+  } catch (e) {
+    pend.splice(0, hechos); pintarPend();
+    aviso(`Subidos ${hechos}. Error: ${e.message}`, true);
+  }
+  $('#btnSubir').disabled = false;
+};
+
+/* ---------- cola ---------- */
+let crons = [];
+function proximas(n) {
+  const out = [], ahora = new Date();
+  if (!crons.length) return out;
+  for (let d = 0; out.length < n && d < 400; d++) {
+    for (const [m, h] of crons) {
+      const t = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), ahora.getUTCDate() + d, h, m));
+      if (t > ahora) out.push(t);
+    }
+  }
+  return out.sort((a, b) => a - b).slice(0, n);
+}
+const fDia = t => t.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+const fHora = t => t.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+async function leerInfo(rama) {
+  try { const c = await gh('GET', `/contents/info.json?ref=${encodeURIComponent(rama)}`); return JSON.parse(b64aTexto(c.content)); }
+  catch (e) { return { texto: '(no se pudo leer)' }; }
+}
+
+async function cargarCola() {
+  $('#lista').innerHTML = '<p class="vacio">Cargando…</p>';
+  try {
+    try {
+      const wf = await gh('GET', '/contents/.github/workflows/publicar.yml');
+      crons = [...b64aTexto(wf.content).matchAll(/cron:\s*'(\d+)\s+(\d+)\s+\*\s+\*\s+\*'/g)].map(x => [+x[1], +x[2]]);
+    } catch (e) { crons = []; }
+    const horas = crons.map(([m, h]) => fHora(new Date(Date.UTC(2026, 0, 1, h, m)))).join(' y ');
+    $('#horario').textContent = crons.length ? `Publica 1 vídeo por marca cada día a las ${horas} (hora de invierno; en verano, 1 h más tarde).` : '';
+
+    const [rc, re] = await Promise.all([gh('GET', '/git/matching-refs/heads/cola'), gh('GET', '/git/matching-refs/heads/error')]);
+    const nom = a => a.map(r => r.ref.replace('refs/heads/', ''));
+    const cola = nom(rc).filter(r => r.startsWith('cola/')).sort();
+    const err = nom(re).filter(r => r.startsWith('error/')).sort();
+    const infos = await Promise.all([...cola, ...err].map(leerInfo));
+    const byRama = Object.fromEntries([...cola, ...err].map((r, i) => [r, infos[i]]));
+
+    let html = '';
+    const ms = [...new Set(cola.map(r => r.split('/')[1]))];
+    if (!ms.length) html += '<p class="vacio">No hay vídeos en cola.</p>';
+    for (const m of ms) {
+      const items = cola.filter(r => r.split('/')[1] === m);
+      const slots = proximas(items.length);
+      html += `<h2>${esc(m)} · ${items.length} en cola</h2>`;
+      html += items.map((r, i) => {
+        const inf = byRama[r], t = slots[i];
+        const ult = (inf.errores || []).slice(-1)[0];
+        return `<div class="hora">
+          <div>${t ? `<b>${fHora(t)}</b><small>${fDia(t)}</small>` : '<b>—</b>'}</div>
+          <div><p>${esc(inf.texto || '(sin texto)')}</p>
+            ${(inf.redes || []).map(x => `<span class="tag">${esc(x)}${inf.hecho && inf.hecho[x] ? ' ✓' : ''}</span>`).join('')}
+            ${ult ? `<div class="fallo">Último fallo (${esc(ult.red)}): ${esc(ult.error)}</div>` : ''}</div>
+          <button class="dan" data-del="${esc(r)}">Quitar</button>
+        </div>`;
+      }).join('');
+    }
+    if (err.length) {
+      html += `<h2>Con error</h2>`;
+      html += err.map(r => {
+        const inf = byRama[r], ult = (inf.errores || []).slice(-1)[0];
+        return `<div class="hora"><div><b>Error</b><small>${esc(r.split('/')[1])}</small></div>
+          <div><p>${esc(inf.texto || '')}</p><div class="fallo">${esc(ult ? ult.red + ': ' + ult.error : '')}</div></div>
+          <div><button class="sec" data-re="${esc(r)}">Reintentar</button><br><button class="dan" data-del="${esc(r)}">Borrar</button></div></div>`;
+      }).join('');
+    }
+    $('#lista').innerHTML = html;
+    $('#lista').querySelectorAll('[data-del]').forEach(b => b.onclick = () => borrar(b.dataset.del, b));
+    $('#lista').querySelectorAll('[data-re]').forEach(b => b.onclick = () => reintentar(b.dataset.re));
+  } catch (e) {
+    $('#lista').innerHTML = '';
+    aviso(e.message, true);
+  }
+}
+async function borrar(rama, btn) {
+  if (btn.dataset.ok !== '1') { btn.dataset.ok = '1'; btn.textContent = '¿Seguro?'; return; }
+  try { await gh('DELETE', '/git/refs/heads/' + rama); aviso('Quitado.'); cargarCola(); } catch (e) { aviso(e.message, true); }
+}
+async function reintentar(rama) {
+  try {
+    const r = await gh('GET', '/git/ref/heads/' + rama);
+    await gh('POST', '/git/refs', { ref: 'refs/heads/cola/' + rama.slice(6), sha: r.object.sha });
+    await gh('DELETE', '/git/refs/heads/' + rama);
+    aviso('Devuelto a la cola.'); cargarCola();
+  } catch (e) { aviso(e.message, true); }
+}
+$('#btnRecargar').onclick = cargarCola;
+$('#btnAhora').onclick = async () => {
+  try { await gh('POST', '/actions/workflows/publicar.yml/dispatches', { ref: 'main' }); aviso('Publicando el siguiente vídeo de cada marca. Tarda unos minutos.'); }
+  catch (e) { aviso(e.message, true); }
+};
+
+/* ---------- ajustes ---------- */
+function pintarAjustes() { $('#owner').value = cfg.owner; $('#repo').value = cfg.repo; $('#token').value = cfg.token; $('#marcas').value = cfg.marcas; }
+$('#btnGuardar').onclick = () => {
+  cfg.owner = $('#owner').value.trim(); cfg.repo = $('#repo').value.trim(); cfg.token = $('#token').value.trim(); cfg.marcas = $('#marcas').value;
+  save(); pintarMarcas(); aviso('Guardado.');
+};
+
+const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+$('#btnMeta').onclick = async () => {
+  const app = $('#mApp').value.trim(), sec = $('#mSec').value.trim(), tok = $('#mTok').value.trim();
+  if (!app || !sec || !tok) return aviso('Rellena los tres campos.', true);
+  const V = 'https://graph.facebook.com/v23.0';
+  try {
+    aviso('Conectando con Meta…');
+    const l = await (await fetch(`${V}/oauth/access_token?` + new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: app, client_secret: sec, fb_exchange_token: tok }))).json();
+    if (l.error) throw new Error(l.error.message);
+    const p = await (await fetch(`${V}/me/accounts?` + new URLSearchParams({ fields: 'id,name,access_token,instagram_business_account{id,username}', limit: '100', access_token: l.access_token }))).json();
+    if (p.error) throw new Error(p.error.message);
+    const cuentas = {}, filas = [];
+    for (const pg of p.data || []) {
+      const ig = pg.instagram_business_account;
+      cuentas[slug(pg.name)] = { page_id: pg.id, page_token: pg.access_token, ig_id: ig ? ig.id : null };
+      filas.push(`<li><b>${esc(slug(pg.name))}</b>: página «${esc(pg.name)}» · Instagram ${ig ? '@' + esc(ig.username) : '<span class="fallo">no vinculado</span>'}</li>`);
+    }
+    if (!filas.length) throw new Error('No aparece ninguna página. Revisa los permisos del token.');
+    const json = JSON.stringify(cuentas);
+    $('#metaOut').innerHTML = `<ul>${filas.join('')}</ul>
+      <p class="hint">Esos nombres son las marcas. Copia este texto y pégalo como secreto <b>META_CUENTAS</b>:</p>
+      <pre id="metaJson">${esc(json)}</pre>
+      <div class="acts"><button class="pri" id="btnCopiar">Copiar</button>
+      <a class="sec" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;text-decoration:none;color:inherit" href="https://github.com/${esc(cfg.owner)}/${esc(cfg.repo)}/settings/secrets/actions/new" target="_blank" rel="noopener">Abrir secretos de GitHub</a></div>`;
+    $('#btnCopiar').onclick = async () => { try { await navigator.clipboard.writeText(json); aviso('Copiado.'); } catch (e) { aviso('Mantén pulsado el texto para copiarlo.', true); } };
+    cfg.marcas = Object.keys(cuentas).join(', '); save(); pintarAjustes(); pintarMarcas();
+    aviso('Listo. Copia el texto en el secreto META_CUENTAS.');
+  } catch (e) { aviso('Meta: ' + e.message, true); }
+};
+
+pintarAjustes(); pintarMarcas();
+if (!cfg.token) tab('ajustes');
+}
+</script>
+</body>
+</html>

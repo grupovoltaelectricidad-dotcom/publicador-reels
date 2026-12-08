@@ -1,0 +1,31 @@
+name: Publicar reels
+
+on:
+  schedule:
+    # Horas en UTC. Madrid = UTC+1 en invierno y UTC+2 en verano.
+    # Cada línea publica 1 vídeo por marca. Borra una línea para 1 al día.
+    - cron: '43 11 * * *'   # 12:43 en Madrid (invierno) · 13:43 (verano)
+    - cron: '43 18 * * *'   # 19:43 en Madrid (invierno) · 20:43 (verano)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Publicar el siguiente vídeo de cada marca
+        env:
+          META_CUENTAS: ${{ secrets.META_CUENTAS }}
+          GRAPH_VERSION: ${{ vars.GRAPH_VERSION }}
+        run: bash publicar.sh
