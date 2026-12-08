@@ -111,6 +111,80 @@ async function facebook(c, info, buf) {
   return ini.video_id;
 }
 
+const T = require('./tokens');
+const mime = n => /\.mov$/i.test(n) ? 'video/quicktime' : /\.webm$/i.test(n) ? 'video/webm' : 'video/mp4';
+
+// TikTok Direct Post (subida del archivo por partes)
+async function tiktok(_c, info, buf, nombre) {
+  const token = await T.tokenTikTok(info.marca);
+  const ci = await T.infoCreador(info.marca, token); // información del creador antes de cada publicación
+  const o = info.tiktok || {};
+  if (!o.privacy_level) throw new Error('Falta elegir la privacidad de TikTok');
+  if (!(ci.privacy_level_options || []).includes(o.privacy_level))
+    throw new Error(`La privacidad ${o.privacy_level} no está disponible ahora para esta cuenta`);
+  if (o.brand_content_toggle && o.privacy_level === 'SELF_ONLY')
+    throw new Error('El contenido de marca no puede ser privado');
+
+  const size = buf.length, MB = 1024 * 1024;
+  let chunk, count;
+  if (size <= 64 * MB) { chunk = size; count = 1; }
+  else { chunk = 10 * MB; count = Math.floor(size / chunk); } // la última parte se lleva el resto
+
+  const init = await T.ttPost('/v2/post/publish/video/init/', {
+    post_info: {
+      title: (info.texto || '').slice(0, 2200),
+      privacy_level: o.privacy_level,
+      disable_comment: !o.allow_comment || !!ci.comment_disabled,
+      disable_duet: !o.allow_duet || !!ci.duet_disabled,
+      disable_stitch: !o.allow_stitch || !!ci.stitch_disabled,
+      brand_content_toggle: !!o.brand_content_toggle,
+      brand_organic_toggle: !!o.brand_organic_toggle
+    },
+    source_info: { source: 'FILE_UPLOAD', video_size: size, chunk_size: chunk, total_chunk_count: count }
+  }, token);
+
+  for (let i = 0; i < count; i++) {
+    const ini = i * chunk, fin = i === count - 1 ? size - 1 : ini + chunk - 1;
+    const r = await fetch(init.upload_url, {
+      method: 'PUT',
+      headers: { 'Content-Type': mime(nombre), 'Content-Length': String(fin - ini + 1), 'Content-Range': `bytes ${ini}-${fin}/${size}` },
+      body: buf.subarray(ini, fin + 1)
+    });
+    if (!r.ok) throw new Error(`TikTok subida parte ${i + 1}/${count}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+  }
+
+  for (let i = 0; ; i++) {
+    await sleep(10000);
+    const s = await T.ttPost('/v2/post/publish/status/fetch/', { publish_id: init.publish_id }, token);
+    log(`  TikTok: ${s.status}`);
+    if (s.status === 'PUBLISH_COMPLETE') return (s.publicaly_available_post_id && s.publicaly_available_post_id[0]) || init.publish_id;
+    if (s.status === 'FAILED') throw new Error('TikTok rechazó el vídeo: ' + (s.fail_reason || 'sin motivo'));
+    if (i >= 60) throw new Error('TikTok tardó más de 10 minutos');
+  }
+}
+
+// YouTube (subida reanudable)
+async function youtube(_c, info, buf, nombre) {
+  const token = await T.tokenYouTube(info.marca);
+  const y = info.youtube || {};
+  const limpio = s => String(s || '').replace(/[<>]/g, '').trim();
+  const titulo = limpio(y.titulo) || limpio((info.texto || '').split('\n')[0]) || 'Vídeo';
+  const meta = {
+    snippet: { title: titulo.slice(0, 100), description: limpio(info.texto).slice(0, 5000), categoryId: '22' },
+    status: { privacyStatus: y.privacidad || 'public', selfDeclaredMadeForKids: false }
+  };
+  const r = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Length': String(buf.length), 'X-Upload-Content-Type': mime(nombre) },
+    body: JSON.stringify(meta)
+  });
+  if (!r.ok) throw new Error(`YouTube inicio: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
+  const u = await fetch(r.headers.get('location'), { method: 'PUT', headers: { 'Content-Type': mime(nombre), 'Content-Length': String(buf.length) }, body: buf });
+  const j = await u.json().catch(() => ({}));
+  if (!u.ok) throw new Error(`YouTube subida: HTTP ${u.status} ${JSON.stringify(j.error || j).slice(0, 300)}`);
+  return j.id;
+}
+
 (async () => {
   const fInfo = path.join(DIR, 'info.json');
   const info = JSON.parse(fs.readFileSync(fInfo, 'utf8'));
@@ -123,27 +197,25 @@ async function facebook(c, info, buf) {
   const c = cuentas[info.marca];
 
   const redes = info.redes && info.redes.length ? info.redes : ['instagram', 'facebook'];
+  const PUBLICAR = { instagram, facebook, tiktok, youtube };
   let fallo = false;
 
-  if (!c) {
-    fallo = true;
-    info.errores.push({ red: 'todas', fecha: new Date().toISOString(), error: `No hay cuenta "${info.marca}" en META_CUENTAS` });
-  } else {
-    const nombre = fs.readdirSync(DIR).find(f => /^video\./i.test(f));
-    if (!nombre) throw new Error('No hay vídeo en la carpeta');
-    const buf = fs.readFileSync(path.join(DIR, nombre));
-    log(`Marca ${info.marca} · ${nombre} · ${(buf.length / 1048576).toFixed(1)} MB`);
-    for (const red of redes) {
-      if (info.hecho[red]) { log(`${red}: ya publicado antes (${info.hecho[red]})`); continue; }
-      try {
-        log(`Publicando en ${red}…`);
-        info.hecho[red] = await (red === 'instagram' ? instagram : facebook)(c, info, buf, nombre);
-        log(`OK ${red}: ${info.hecho[red]}`);
-      } catch (e) {
-        fallo = true;
-        info.errores.push({ red, fecha: new Date().toISOString(), error: e.message });
-        console.error(`ERROR ${red}: ${e.message}`);
-      }
+  const nombre = fs.readdirSync(DIR).find(f => /^video\./i.test(f));
+  if (!nombre) throw new Error('No hay vídeo en la carpeta');
+  const buf = fs.readFileSync(path.join(DIR, nombre));
+  log(`Marca ${info.marca} · ${nombre} · ${(buf.length / 1048576).toFixed(1)} MB`);
+  for (const red of redes) {
+    if (info.hecho[red]) { log(`${red}: ya publicado antes (${info.hecho[red]})`); continue; }
+    try {
+      if (!PUBLICAR[red]) throw new Error('Red desconocida');
+      if ((red === 'instagram' || red === 'facebook') && !c) throw new Error(`No hay cuenta "${info.marca}" en META_CUENTAS`);
+      log(`Publicando en ${red}…`);
+      info.hecho[red] = await PUBLICAR[red](c, info, buf, nombre);
+      log(`OK ${red}: ${info.hecho[red]}`);
+    } catch (e) {
+      fallo = true;
+      info.errores.push({ red, fecha: new Date().toISOString(), error: e.message });
+      console.error(`ERROR ${red}: ${e.message}`);
     }
   }
 

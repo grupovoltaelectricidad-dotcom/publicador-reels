@@ -73,12 +73,18 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 .bar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--g)}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.caja{margin-top:20px;padding:4px 16px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.cuenta{display:flex;align-items:center;gap:10px;font-weight:600;margin-top:8px}
+.cuenta img{width:36px;height:36px;border-radius:50%}
+.ytt{margin-top:8px}
+button:disabled{opacity:.5;cursor:not-allowed}
+footer{max-width:720px;margin:0 auto;padding:0 16px 40px;font-size:14px;color:var(--mut)}footer a{color:inherit}
 </style>
 <section id="subir">
   <div class="row">
     <div><label for="marca">Marca</label><select id="marca"></select></div>
     <div><label>Publicar en</label>
-      <div class="chk"><label><input type="checkbox" id="rIg" checked> Instagram</label><label><input type="checkbox" id="rFb" checked> Facebook</label></div>
+      <div class="chk"><label><input type="checkbox" id="rIg" checked> Instagram</label><label><input type="checkbox" id="rFb" checked> Facebook</label><label><input type="checkbox" id="rTt"> TikTok</label><label><input type="checkbox" id="rYt"> YouTube</label></div>
     </div>
   </div>
   <label for="comun">Texto que se añade a todos (hashtags, enlace…)</label>
@@ -86,10 +92,44 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
   <label class="pick">＋ Elegir vídeos<input type="file" id="files" accept="video/*" multiple></label>
   <p class="hint">Verticales 9:16, MP4 o MOV, menos de 90 s y menos de 100 MB cada uno.</p>
   <div id="nuevos"></div>
+
+  <div id="ttBox" class="caja" hidden>
+    <h2>TikTok</h2>
+    <div id="ttCuenta" class="cuenta"></div>
+    <label for="ttPriv">¿Quién puede ver este vídeo?</label>
+    <select id="ttPriv"></select>
+    <label>Permitir a los usuarios</label>
+    <div class="chk">
+      <label><input type="checkbox" id="ttCom"> Comentar</label>
+      <label><input type="checkbox" id="ttDuo"> Dúo</label>
+      <label><input type="checkbox" id="ttSti"> Stitch</label>
+    </div>
+    <div class="chk" style="margin-top:14px"><label><input type="checkbox" id="ttDiv"> Divulgar contenido comercial</label></div>
+    <p class="hint">Indica si este vídeo promociona productos, servicios o marcas a cambio de algo de valor.</p>
+    <div id="ttComBox" hidden>
+      <div class="chk">
+        <label><input type="checkbox" id="ttMarca"> Tu marca</label>
+        <label><input type="checkbox" id="ttPago"> Contenido de marca</label>
+      </div>
+      <p class="hint" id="ttEtiqueta"></p>
+    </div>
+    <p class="hint" id="ttDecl"></p>
+    <p class="hint">Después de publicarse, el vídeo puede tardar unos minutos en aparecer en tu perfil de TikTok.</p>
+  </div>
+
+  <div id="ytBox" class="caja" hidden>
+    <h2>YouTube</h2>
+    <div id="ytCuenta" class="cuenta"></div>
+    <label for="ytPriv">Visibilidad</label>
+    <select id="ytPriv"><option value="public">Público</option><option value="unlisted">Oculto</option><option value="private">Privado</option></select>
+    <p class="hint">El título de YouTube se pone en cada vídeo (arriba). Si lo dejas vacío se usa la primera línea del texto.</p>
+  </div>
+
   <div class="acts" id="actsSubir" hidden>
     <button class="pri" id="btnSubir">Añadir a la cola</button>
     <button class="sec" id="btnLimpiar">Quitar todos</button>
   </div>
+  <p class="hint" id="motivo"></p>
 </section>
 
 <style>
@@ -143,8 +183,18 @@ ol{padding-left:20px}ol li{margin:6px 0}
     <div class="acts"><button class="pri" id="btnMeta">Generar</button></div>
     <div id="metaOut"></div>
   </details>
+
+  <details>
+    <summary>Conectar TikTok y YouTube</summary>
+    <p class="hint">Antes, guarda en los secretos de GitHub: TOKENS_KEY, TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, YT_CLIENT_ID y YT_CLIENT_SECRET.</p>
+    <label for="ttKey">Client key de TikTok</label><input id="ttKey" autocomplete="off">
+    <label for="ytId">ID de cliente de Google</label><input id="ytId" autocomplete="off">
+    <p class="hint">URL de redirección que debes registrar en TikTok y en Google: <code id="redirUrl"></code></p>
+    <div id="conexiones"></div>
+  </details>
 </section>
 </div>
+<footer><a href="privacidad.html">Privacidad</a> · <a href="condiciones.html">Condiciones del servicio</a></footer>
 
 <script>
 {
@@ -193,10 +243,12 @@ $('#files').onchange = e => {
   pintarPend();
 };
 function pintarPend() {
+  const conYt = $('#rYt').checked;
   $('#nuevos').innerHTML = pend.map((p, i) => `
     <div class="vid">
-      <video src="${p.url}" muted playsinline preload="metadata"></video>
+      <video src="${p.url}" muted playsinline preload="metadata" controls data-v="${i}"></video>
       <div>
+        ${conYt ? `<input class="ytt" data-yt="${i}" maxlength="100" placeholder="Título de YouTube (máx. 100)" value="${esc(p.titulo || '')}">` : ''}
         <textarea data-i="${i}" placeholder="Texto del reel">${esc(p.texto)}</textarea>
         <div class="hint">${esc(p.f.name)} · ${(p.f.size / 1048576).toFixed(1)} MB <button class="dan" data-q="${i}">Quitar</button></div>
         <div class="bar"><i id="bar${i}"></i></div>
@@ -204,6 +256,9 @@ function pintarPend() {
     </div>`).join('');
   $('#actsSubir').hidden = !pend.length;
   $('#nuevos').querySelectorAll('textarea').forEach(t => t.oninput = () => pend[t.dataset.i].texto = t.value);
+  $('#nuevos').querySelectorAll('[data-yt]').forEach(t => t.oninput = () => pend[t.dataset.yt].titulo = t.value);
+  $('#nuevos').querySelectorAll('[data-v]').forEach(v => v.onloadedmetadata = () => { pend[v.dataset.v].dur = v.duration; validarSubir(); });
+  validarSubir();
   $('#nuevos').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { URL.revokeObjectURL(pend[b.dataset.q].url); pend.splice(b.dataset.q, 1); pintarPend(); });
 }
 $('#btnLimpiar').onclick = () => { pend.forEach(p => URL.revokeObjectURL(p.url)); pend = []; pintarPend(); };
@@ -229,7 +284,14 @@ function sello(i) {
 
 $('#btnSubir').onclick = async () => {
   const marca = $('#marca').value;
-  const redes = [$('#rIg').checked && 'instagram', $('#rFb').checked && 'facebook'].filter(Boolean);
+  const redes = [$('#rIg').checked && 'instagram', $('#rFb').checked && 'facebook', $('#rTt').checked && 'tiktok', $('#rYt').checked && 'youtube'].filter(Boolean);
+  const tiktok = $('#rTt').checked ? {
+    privacy_level: $('#ttPriv').value,
+    allow_comment: $('#ttCom').checked, allow_duet: $('#ttDuo').checked, allow_stitch: $('#ttSti').checked,
+    brand_organic_toggle: $('#ttDiv').checked && $('#ttMarca').checked,
+    brand_content_toggle: $('#ttDiv').checked && $('#ttPago').checked
+  } : undefined;
+  if (tiktok && !tiktok.privacy_level) return aviso('Elige quién puede ver el vídeo en TikTok.', true);
   if (!redes.length) return aviso('Marca al menos una red.', true);
   if (!marca) return aviso('Añade una marca en Ajustes.', true);
   const comun = $('#comun').value.trim();
@@ -243,6 +305,8 @@ $('#btnSubir').onclick = async () => {
       const sha = await subirBlob(await aBase64(p.f), v => { const b = $('#bar' + i); if (b) b.style.width = Math.round(v * 100) + '%'; });
       const ext = (p.f.name.split('.').pop() || 'mp4').toLowerCase();
       const info = { marca, redes, texto: [p.texto.trim(), comun].filter(Boolean).join('\n\n'), subido: new Date().toISOString(), archivo: p.f.name };
+      if (tiktok) info.tiktok = tiktok;
+      if (redes.includes('youtube')) info.youtube = { titulo: (p.titulo || '').trim(), privacidad: $('#ytPriv').value };
       const tree = await gh('POST', '/git/trees', { tree: [
         { path: 'video.' + ext, mode: '100644', type: 'blob', sha },
         { path: 'info.json', mode: '100644', type: 'blob', content: JSON.stringify(info, null, 2) }
@@ -390,8 +454,112 @@ $('#btnMeta').onclick = async () => {
   } catch (e) { aviso('Meta: ' + e.message, true); }
 };
 
+/* ---------- TikTok y YouTube ---------- */
+const REDIR = location.origin + location.pathname;
+let cuentas = {};
+const PRIV = { PUBLIC_TO_EVERYONE: 'Todo el mundo', MUTUAL_FOLLOW_FRIENDS: 'Amigos', FOLLOWER_OF_CREATOR: 'Seguidores', SELF_ONLY: 'Solo yo' };
+const L_MUSICA = '<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Confirmación de uso de música</a>';
+const L_MARCA = '<a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Política de contenido de marca</a>';
+
+async function cargarCuentas() {
+  try { const c = await gh('GET', '/contents/cuentas.json?ref=estado'); cuentas = JSON.parse(b64aTexto(c.content)); }
+  catch (e) { cuentas = {}; }
+  pintarRedes(); pintarConexiones();
+}
+function pintarRedes() {
+  const m = $('#marca').value;
+  const tt = (cuentas.tiktok || {})[m], yt = (cuentas.youtube || {})[m];
+  $('#rTt').disabled = !tt; if (!tt) $('#rTt').checked = false;
+  $('#rYt').disabled = !yt; if (!yt) $('#rYt').checked = false;
+  $('#rTt').parentElement.title = tt ? '' : 'TikTok no conectado para esta marca';
+  $('#rYt').parentElement.title = yt ? '' : 'YouTube no conectado para esta marca';
+  $('#ttBox').hidden = !$('#rTt').checked;
+  $('#ytBox').hidden = !$('#rYt').checked;
+  if (tt) {
+    $('#ttCuenta').innerHTML = `${tt.avatar ? `<img src="${esc(tt.avatar)}" alt="">` : ''}<span>Se publicará en ${esc(tt.nickname || '')} (@${esc(tt.usuario || '')})</span>`;
+    const prev = $('#ttPriv').value;
+    $('#ttPriv').innerHTML = '<option value="">Elige…</option>' + (tt.privacidad || []).map(p => `<option value="${esc(p)}">${esc(PRIV[p] || p)}</option>`).join('');
+    if ((tt.privacidad || []).includes(prev)) $('#ttPriv').value = prev;
+    [['#ttCom', tt.comentarios_desactivados], ['#ttDuo', tt.duo_desactivado], ['#ttSti', tt.stitch_desactivado]].forEach(([s, off]) => { $(s).disabled = !!off; if (off) $(s).checked = false; $(s).parentElement.title = off ? 'Desactivado en los ajustes de tu cuenta de TikTok' : ''; });
+  }
+  if (yt) $('#ytCuenta').textContent = 'Se publicará en el canal ' + (yt.canal || '');
+  pintarTikTok(); pintarPend();
+}
+function pintarTikTok() {
+  const div = $('#ttDiv').checked, marca = $('#ttMarca').checked, pago = $('#ttPago').checked;
+  $('#ttComBox').hidden = !div;
+  if (!div) { $('#ttMarca').checked = false; $('#ttPago').checked = false; }
+  // El contenido de marca no puede ser privado
+  const optSolo = $('#ttPriv').querySelector('option[value="SELF_ONLY"]');
+  if (optSolo) { optSolo.disabled = div && pago; optSolo.textContent = div && pago ? 'Solo yo (no disponible con contenido de marca)' : 'Solo yo'; }
+  if (div && pago && $('#ttPriv').value === 'SELF_ONLY') $('#ttPriv').value = '';
+  $('#ttEtiqueta').textContent = !div ? '' : pago ? 'Tu vídeo se etiquetará como «Colaboración pagada».' : marca ? 'Tu vídeo se etiquetará como «Contenido promocional».' : 'Tienes que indicar si el contenido te promociona a ti, a un tercero o a ambos.';
+  $('#ttDecl').innerHTML = 'Al publicar, aceptas la ' + (div && pago ? L_MARCA + ' y la ' : '') + L_MUSICA + ' de TikTok.';
+  validarSubir();
+}
+function validarSubir() {
+  let ok = pend.length > 0, motivo = '';
+  if ($('#rTt').checked) {
+    const tt = (cuentas.tiktok || {})[$('#marca').value] || {};
+    if (!$('#ttPriv').value) { ok = false; motivo = 'Elige quién puede ver el vídeo en TikTok.'; }
+    if ($('#ttDiv').checked && !$('#ttMarca').checked && !$('#ttPago').checked) { ok = false; motivo = 'Tienes que indicar si el contenido te promociona a ti, a un tercero o a ambos.'; }
+    const max = tt.duracion_max;
+    const largo = max && pend.find(p => p.dur && p.dur > max);
+    if (largo) { ok = false; motivo = `«${largo.f.name}» dura más de ${max} s, el máximo de TikTok para tu cuenta.`; }
+  }
+  $('#btnSubir').disabled = !ok;
+  $('#btnSubir').title = motivo;
+  $('#motivo') && ($('#motivo').textContent = motivo);
+}
+['#rTt', '#rYt'].forEach(s => $(s).addEventListener('change', pintarRedes));
+['#ttDiv', '#ttMarca', '#ttPago', '#ttPriv'].forEach(s => $(s).addEventListener('change', pintarTikTok));
+$('#marca').addEventListener('change', pintarRedes);
+
+function pintarConexiones() {
+  $('#redirUrl').textContent = REDIR;
+  $('#ttKey').value = cfg.ttKey || ''; $('#ytId').value = cfg.ytId || '';
+  $('#conexiones').innerHTML = marcas().map(m => {
+    const tt = (cuentas.tiktok || {})[m], yt = (cuentas.youtube || {})[m];
+    return `<h2>${esc(m)}</h2>
+      <p class="hint">TikTok: ${tt ? esc((tt.nickname || '') + ' (@' + (tt.usuario || '') + ')') : 'no conectado'} · YouTube: ${yt ? esc(yt.canal || 'conectado') : 'no conectado'}</p>
+      <div class="acts"><button class="sec" data-con="tiktok" data-m="${esc(m)}">Conectar TikTok</button><button class="sec" data-con="youtube" data-m="${esc(m)}">Conectar YouTube</button></div>`;
+  }).join('');
+  $('#conexiones').querySelectorAll('[data-con]').forEach(b => b.onclick = () => conectar(b.dataset.con, b.dataset.m));
+}
+['#ttKey', '#ytId'].forEach(s => $(s).addEventListener('change', () => { cfg.ttKey = $('#ttKey').value.trim(); cfg.ytId = $('#ytId').value.trim(); save(); }));
+
+function conectar(red, marca) {
+  cfg.ttKey = $('#ttKey').value.trim(); cfg.ytId = $('#ytId').value.trim(); save();
+  const state = `${red}.${marca}.${Math.random().toString(36).slice(2, 10)}`;
+  try { sessionStorage.setItem('oauthState', state); } catch (e) {}
+  if (red === 'tiktok') {
+    if (!cfg.ttKey) return aviso('Pon el client key de TikTok.', true);
+    location.href = 'https://www.tiktok.com/v2/auth/authorize/?' + new URLSearchParams({ client_key: cfg.ttKey, scope: 'user.info.basic,video.publish', response_type: 'code', redirect_uri: REDIR, state });
+  } else {
+    if (!cfg.ytId) return aviso('Pon el ID de cliente de Google.', true);
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: cfg.ytId, redirect_uri: REDIR, response_type: 'code', scope: 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly', access_type: 'offline', prompt: 'consent', state });
+  }
+}
+async function volverDeAutorizar() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') && !q.get('error')) return;
+  history.replaceState(null, '', REDIR);
+  tab('ajustes');
+  if (q.get('error')) return aviso('Autorización cancelada: ' + (q.get('error_description') || q.get('error')), true);
+  let esperado = null; try { esperado = sessionStorage.getItem('oauthState'); } catch (e) {}
+  const st = q.get('state') || '';
+  if (esperado && st !== esperado) return aviso('La respuesta no coincide con la petición. Vuelve a intentarlo.', true);
+  const [red, marca] = st.split('.');
+  try {
+    await gh('POST', '/actions/workflows/conectar.yml/dispatches', { ref: 'main', inputs: { red, marca, codigo: q.get('code'), redirect: REDIR } });
+    aviso(`Conectando ${red} de ${marca}… En 1 minuto pulsa Actualizar en esta pestaña.`);
+    setTimeout(cargarCuentas, 60000);
+  } catch (e) { aviso(e.message, true); }
+}
+
 pintarAjustes(); pintarMarcas();
 if (!cfg.token) tab('ajustes');
+else { cargarCuentas(); volverDeAutorizar(); }
 }
 </script>
 </body>

@@ -3,8 +3,9 @@
 # Cola: ramas cola/<marca>/<fecha-id>  (cada rama = video.* + info.json)
 set -uo pipefail
 
-git config user.name "Publicador"
-git config user.email "publicador@users.noreply.github.com"
+source ./estado.sh
+abrir_estado
+trap guardar_estado EXIT
 
 RAMAS=$(git ls-remote --heads origin | awk '{print $2}' | grep '^refs/heads/cola/' | sed 's#^refs/heads/##' | sort || true)
 if [ -z "$RAMAS" ]; then

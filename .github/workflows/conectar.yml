@@ -1,0 +1,50 @@
+name: Conectar cuenta
+
+on:
+  workflow_dispatch:
+    inputs:
+      red:
+        description: 'tiktok o youtube'
+        required: true
+      marca:
+        description: 'grupoelec, grupoflow…'
+        required: true
+      codigo:
+        description: 'Código de autorización'
+        required: true
+      redirect:
+        description: 'URL de vuelta usada al autorizar'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  conectar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Conectar
+        env:
+          RED: ${{ inputs.red }}
+          MARCA: ${{ inputs.marca }}
+          CODIGO: ${{ inputs.codigo }}
+          REDIRECT: ${{ inputs.redirect }}
+          TOKENS_KEY: ${{ secrets.TOKENS_KEY }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+        run: |
+          source ./estado.sh
+          abrir_estado
+          trap guardar_estado EXIT
+          node conectar.js

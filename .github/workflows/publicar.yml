@@ -28,4 +28,9 @@ jobs:
         env:
           META_CUENTAS: ${{ secrets.META_CUENTAS }}
           GRAPH_VERSION: ${{ vars.GRAPH_VERSION }}
+          TOKENS_KEY: ${{ secrets.TOKENS_KEY }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
         run: bash publicar.sh
