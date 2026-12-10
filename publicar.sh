@@ -15,7 +15,14 @@ fi
 
 FALLOS=0
 for M in $(echo "$RAMAS" | cut -d/ -f2 | sort -u); do
-  RAMA=$(echo "$RAMAS" | grep "^cola/$M/" | head -n1)
+  # primer vídeo de la marca que no esté pausado ("pausado": true en info.json)
+  RAMA=""
+  for R in $(echo "$RAMAS" | grep "^cola/$M/"); do
+    git fetch -q --depth=1 origin "refs/heads/$R:refs/remotes/origin/$R"
+    if git show "origin/$R:info.json" | grep -q '"pausado": *true'; then echo "En pausa: $R"; continue; fi
+    RAMA=$R; break
+  done
+  if [ -z "$RAMA" ]; then echo "Marca $M: todo en pausa"; continue; fi
   ID=${RAMA#cola/}
   W="trabajo-$M"
   echo "::group::$RAMA"

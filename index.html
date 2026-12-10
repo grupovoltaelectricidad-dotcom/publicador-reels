@@ -369,14 +369,15 @@ async function cargarCola() {
     for (const m of ms) {
       const items = cola.filter(r => r.split('/')[1] === m);
       const slots = proximas(items.length);
+      let k = 0; const slotDe = items.map(r => byRama[r].pausado ? null : slots[k++]);
       html += `<h2>${esc(m)} · ${items.length} en cola</h2>`;
       html += items.map((r, i) => {
-        const inf = byRama[r], t = slots[i];
+        const inf = byRama[r], t = slotDe[i];
         const ult = (inf.errores || []).slice(-1)[0];
         return `<div class="hora">
           <div>${t ? `<b>${fHora(t)}</b><small>${fDia(t)}</small>` : '<b>—</b>'}</div>
           <div><p>${esc(inf.texto || '(sin texto)')}</p>
-            ${(inf.redes || []).map(x => `<span class="tag">${esc(x)}${inf.hecho && inf.hecho[x] ? ' ✓' : ''}</span>`).join('')}
+            ${(inf.redes || []).map(x => `<span class="tag">${esc(x)}${inf.hecho && inf.hecho[x] ? ' ✓' : ''}</span>`).join('')}${inf.pausado ? '<span class="tag" style="border-color:var(--coral);color:var(--coral)">En pausa</span>' : ''}
             ${ult ? `<div class="fallo">Último fallo (${esc(ult.red)}): ${esc(ult.error)}</div>` : ''}</div>
           <button class="dan" data-del="${esc(r)}">Quitar</button>
         </div>`;
