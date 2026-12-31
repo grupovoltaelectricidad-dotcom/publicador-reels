@@ -1,0 +1,20 @@
+{
+ "publicados": {
+  "42": {
+   "id": "JA0R15_pMDY",
+   "estado": "public",
+   "sale": "2026-12-31T11:43:46.327Z"
+  },
+  "100": {
+   "id": "4WRY1B61WPQ",
+   "estado": "private",
+   "sale": "2027-01-01T20:00:00.000Z"
+  },
+  "104": {
+   "id": "qWEVIrbUODU",
+   "estado": "private",
+   "sale": "2026-12-31T19:55:00.000Z"
+  }
+ },
+ "errores": []
+}
