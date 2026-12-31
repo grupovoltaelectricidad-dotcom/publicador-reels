@@ -49,7 +49,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 </style>
 <header><div class="in">
   <h1>Publicador de reels</h1>
-  <p id="sub">Instagram y Facebook, solos y a su hora</p>
+  <p id="sub">Instagram, Facebook y YouTube, solos y a su hora</p>
   <nav role="tablist">
     <button role="tab" data-t="subir" aria-selected="true">Subir</button>
     <button role="tab" data-t="cola" aria-selected="false">Cola</button>
@@ -148,6 +148,7 @@ h2{font-size:22px;margin:22px 0 4px}
     <button class="pri" id="btnAhora">Publicar ahora</button>
   </div>
   <p class="hint" id="horario"></p>
+  <div id="listaYt"></div>
   <div id="lista"><p class="vacio">Cargando…</p></div>
 </section>
 
@@ -346,15 +347,40 @@ async function leerInfo(rama) {
   catch (e) { return { texto: '(no se pudo leer)' }; }
 }
 
+// Calendario de YouTube: va aparte de la cola. Lo sube youtube.yml unas 48 horas antes, con su hora.
+let ytTodos = false;
+async function leerJson(ruta, rama, vacio) {
+  try { return JSON.parse(b64aTexto((await gh('GET', `/contents/${ruta}?ref=${rama}`)).content)); }
+  catch (e) { if (vacio && /not found/i.test(e.message)) return vacio; throw e; }
+}
+async function cargarYouTube() {
+  try {
+    const [cal, est] = await Promise.all([leerJson('youtube.json', 'almacen', []), leerJson('publicados.json', 'estado-youtube', { publicados: {}, errores: [] })]);
+    const ahora = new Date();
+    const items = cal.filter(v => new Date(v.dueAt) > ahora).sort((a, b) => new Date(a.dueAt) - new Date(b.dueAt));
+    if (!items.length) { $('#listaYt').innerHTML = ''; return; }
+    const ver = ytTodos ? items : items.slice(0, 5);
+    $('#listaYt').innerHTML = `<h2>YouTube · ${items.length} en el calendario</h2>` + ver.map(v => {
+      const t = new Date(v.dueAt), p = est.publicados[v.n], f = p ? null : est.errores.filter(e => e.n === v.n).slice(-1)[0];
+      return `<div class="hora"><div><b>${fHora(t)}</b><small>${fDia(t)}</small></div>
+        <div><p>${esc(v.titulo)}</p><span class="tag">youtube${p ? ' ✓ subido, sale a su hora' : ''}</span>
+          ${f ? `<div class="fallo">Último fallo: ${esc(f.error)}</div>` : ''}</div>
+        ${p ? `<a class="hint" href="https://studio.youtube.com/video/${encodeURIComponent(p.id)}/edit" target="_blank" rel="noopener">Ver</a>` : '<span></span>'}</div>`;
+    }).join('') + (items.length > 5 ? `<div class="acts"><button class="sec" id="btnYt">${ytTodos ? 'Ver menos' : `Ver los ${items.length}`}</button></div>` : '');
+    if ($('#btnYt')) $('#btnYt').onclick = () => { ytTodos = !ytTodos; cargarYouTube(); };
+  } catch (e) { $('#listaYt').innerHTML = `<h2>YouTube</h2><div class="fallo">No se pudo leer el calendario: ${esc(e.message)}</div>`; }
+}
+
 async function cargarCola() {
   $('#lista').innerHTML = '<p class="vacio">Cargando…</p>';
+  cargarYouTube();
   try {
     try {
       const wf = await gh('GET', '/contents/.github/workflows/publicar.yml');
       crons = [...b64aTexto(wf.content).matchAll(/cron:\s*'(\d+)\s+(\d+)\s+\*\s+\*\s+\*'/g)].map(x => [+x[1], +x[2]]);
     } catch (e) { crons = []; }
     const horas = crons.map(([m, h]) => fHora(new Date(Date.UTC(2026, 0, 1, h, m)))).join(' y ');
-    $('#horario').textContent = crons.length ? `Publica 1 vídeo por marca cada día a las ${horas} (hora de invierno; en verano, 1 h más tarde).` : '';
+    $('#horario').textContent = crons.length ? `Instagram y Facebook: 1 vídeo cada día a las ${horas} (en verano, 1 h más tarde). «Publicar ahora» es solo para estas dos.` : '';
 
     const [rc, re] = await Promise.all([gh('GET', '/git/matching-refs/heads/cola'), gh('GET', '/git/matching-refs/heads/error')]);
     const nom = a => a.map(r => r.ref.replace('refs/heads/', ''));
@@ -370,7 +396,7 @@ async function cargarCola() {
       const items = cola.filter(r => r.split('/')[1] === m);
       const slots = proximas(items.length);
       let k = 0; const slotDe = items.map(r => byRama[r].pausado ? null : slots[k++]);
-      html += `<h2>${esc(m)} · ${items.length} en cola</h2>`;
+      html += `<h2>Instagram y Facebook · ${items.length} en cola</h2>${ms.length > 1 ? `<p class="hint">${esc(m)}</p>` : ''}`;
       html += items.map((r, i) => {
         const inf = byRama[r], t = slotDe[i];
         const ult = (inf.errores || []).slice(-1)[0];
