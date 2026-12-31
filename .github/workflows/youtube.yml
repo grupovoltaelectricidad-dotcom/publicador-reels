@@ -1,0 +1,40 @@
+name: YouTube
+
+on:
+  schedule:
+    # Horas en UTC. Solo sube los vídeos; la hora de salida es la del calendario.
+    - cron: '23 7 * * *'
+    - cron: '23 14 * * *'
+  push:
+    branches: [main]
+    paths: ['youtube-ahora.json']
+  workflow_run:
+    workflows: ['Conectar cuenta']
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: youtube
+  cancel-in-progress: false
+
+jobs:
+  youtube:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Subir a YouTube los próximos vídeos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOKENS_KEY: ${{ secrets.TOKENS_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+        run: bash youtube.sh

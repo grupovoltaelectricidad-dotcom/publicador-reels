@@ -14,6 +14,14 @@ Sube los vídeos una vez desde el móvil y se publican solos en **Instagram (Ree
 4. **Conectar cuentas**: panel → Ajustes → «Conectar Instagram y Facebook». Copia el resultado en Settings → Secrets and variables → Actions → New secret → nombre `META_CUENTAS`.
 5. Prueba: sube un vídeo y pulsa «Publicar ahora» en la pestaña Cola.
 
+## YouTube
+
+- El calendario es `youtube.json`, en la rama `almacen`: número, hora de salida, vídeo, título y texto.
+- `.github/workflows/youtube.yml` sube dos veces al día lo que sale en las próximas 48 horas, en privado y con su hora. YouTube lo publica solo, y hasta entonces se puede ver y cambiar en YouTube Studio.
+- Para publicar uno al momento: ponerlo en `youtube-ahora.json` (rama `main`). Al subir el cambio se publica.
+- Lo ya subido se apunta en la rama `estado-youtube`. Si un vídeo con el mismo título ya está en el canal, no se repite.
+- Conectar (una vez): clave de Google en modo personal, tipo «Aplicación web», con la URL del panel como URI de redirección y la YouTube Data API v3 activada. Guardar `YT_CLIENT_ID` y `YT_CLIENT_SECRET` en los secretos y, en el panel → Ajustes, pulsar «Conectar YouTube».
+
 ## Cambiar horas
 
 Edita las líneas `cron` de `.github/workflows/publicar.yml` (hora UTC; Madrid = UTC+1 en invierno, UTC+2 en verano). Una línea = 1 vídeo al día por marca. GitHub puede retrasar unos minutos la ejecución.
@@ -22,4 +30,4 @@ Edita las líneas `cron` de `.github/workflows/publicar.yml` (hora UTC; Madrid =
 
 - Vídeo vertical 9:16, MP4/MOV, menos de 95 MB (límite de GitHub para subir desde el panel).
 - Facebook Reels acepta vídeos cortos (hasta 90 s).
-- TikTok y YouTube no se publican desde aquí (van por Buffer).
+- TikTok no se publica desde aquí (va por Buffer).

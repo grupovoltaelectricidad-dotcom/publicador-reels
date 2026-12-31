@@ -1,5 +1,5 @@
 // Guarda y lee los tokens de TikTok y YouTube cifrados (AES-256-GCM) en la rama "estado".
-// La clave está en el secreto TOKENS_KEY. Sin esa clave los tokens no se pueden leer.
+// La clave está en el secreto TOKENS_KEY (o, si no existe, YT_CLIENT_SECRET). Sin ella los tokens no se pueden leer.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -10,8 +10,9 @@ const F_TOKENS = () => path.join(DIR(), 'tokens.enc.json');
 const F_CUENTAS = () => path.join(DIR(), 'cuentas.json');
 
 function clave() {
-  const k = process.env.TOKENS_KEY;
-  if (!k) throw new Error('Falta el secreto TOKENS_KEY');
+  // Sin TOKENS_KEY vale la clave secreta de Google: también es larga, aleatoria y solo está en los secretos.
+  const k = process.env.TOKENS_KEY || process.env.YT_CLIENT_SECRET;
+  if (!k) throw new Error('Falta el secreto TOKENS_KEY o YT_CLIENT_SECRET');
   return crypto.createHash('sha256').update(k).digest();
 }
 function cifrar(obj) {
