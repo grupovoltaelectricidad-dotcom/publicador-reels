@@ -1,0 +1,49 @@
+name: Estadísticas
+
+# Solo lee las visitas y el tiempo visto de lo ya publicado. No publica nada.
+on:
+  push:
+    branches: [main]
+    paths: ['estadisticas*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: estadisticas
+  cancel-in-progress: false
+
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Leer las estadísticas y guardarlas cifradas
+        env:
+          META_CUENTAS: ${{ secrets.META_CUENTAS }}
+          GRAPH_VERSION: ${{ vars.GRAPH_VERSION }}
+          TOKENS_KEY: ${{ secrets.TOKENS_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          export ESTADO_DIR="$RUNNER_TEMP/estado"
+          mkdir -p "$ESTADO_DIR"
+          git fetch -q --depth=1 origin estado
+          git show FETCH_HEAD:tokens.enc.json > "$ESTADO_DIR/tokens.enc.json"
+          node estadisticas.js "$RUNNER_TEMP/estadisticas.json"
+          git config user.name "Publicador"
+          git config user.email "publicador@users.noreply.github.com"
+          git checkout -q --orphan salida
+          git rm -rqf .
+          cp "$RUNNER_TEMP/estadisticas.json" estadisticas.json
+          git add estadisticas.json
+          git commit -qm "Estadísticas (cifradas)"
+          git push -qf origin HEAD:refs/heads/estadisticas
