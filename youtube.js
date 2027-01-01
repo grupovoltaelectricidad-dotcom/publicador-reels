@@ -65,14 +65,14 @@ async function subir(v, token, t) {
   const buf = Buffer.from(await r.arrayBuffer());
   const programado = v.dueAt && Date.parse(v.dueAt) > t + 10 * 60e3;
   const meta = {
-    snippet: { title: limpio(v.titulo).slice(0, 100), description: limpio(v.texto).slice(0, 4900), categoryId: '27', defaultLanguage: 'es' },
+    snippet: { title: limpio(v.titulo).slice(0, 100), description: limpio(v.texto).slice(0, 4900), categoryId: '27', defaultLanguage: v.idioma || 'es', defaultAudioLanguage: v.idioma || 'es' },
     status: {
       privacyStatus: programado ? 'private' : 'public',
       ...(programado ? { publishAt: new Date(v.dueAt).toISOString() } : {}),
       selfDeclaredMadeForKids: false, containsSyntheticMedia: true
     }
   };
-  const ini = await pedir('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', token, {
+  const ini = await pedir('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status' + (v.avisar === false ? '&notifySubscribers=false' : ''), token, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Length': String(buf.length), 'X-Upload-Content-Type': 'video/mp4' },
     body: JSON.stringify(meta)
