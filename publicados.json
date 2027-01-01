@@ -5,6 +5,11 @@
    "estado": "public",
    "sale": "2026-12-31T11:43:46.327Z"
   },
+  "49": {
+   "id": "IOIW_onTF74",
+   "estado": "private",
+   "sale": "2027-01-03T13:00:00.000Z"
+  },
   "100": {
    "id": "4WRY1B61WPQ",
    "estado": "private",
@@ -24,6 +29,21 @@
    "id": "t137e4yBFag",
    "estado": "private",
    "sale": "2027-01-01T11:43:00.000Z"
+  },
+  "us1": {
+   "id": "XFVsOuCgj9M",
+   "estado": "private",
+   "sale": "2027-01-04T18:00:00.000Z"
+  },
+  "us2": {
+   "id": "9WQYeVwNre0",
+   "estado": "private",
+   "sale": "2027-01-05T18:00:00.000Z"
+  },
+  "us3": {
+   "id": "SX8gxtVkHrw",
+   "estado": "private",
+   "sale": "2027-01-06T18:00:00.000Z"
   }
  },
  "errores": []
