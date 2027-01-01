@@ -32,7 +32,7 @@ function guardarEstado(e) {
 function elegir(calendario, ahora, publicados, t) {
   const orden = [...ahora.map(v => ({ ...v, dueAt: null })), ...calendario.filter(v => {
     const d = Date.parse(v.dueAt);
-    return d <= t + ANTELACION && d >= t - RETRASO;
+    return d <= t + (v.antelacion ? v.antelacion * H : ANTELACION) && d >= t - RETRASO; // "antelacion": horas, opcional por vídeo
   }).sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))];
   const vistos = new Set();
   return orden.filter(v => {
