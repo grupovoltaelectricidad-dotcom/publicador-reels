@@ -1,0 +1,29 @@
+name: Notas en Facebook
+
+on:
+  push:
+    branches: [main]
+    paths: [facebook-notas.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: facebook-notas
+  cancel-in-progress: false
+
+jobs:
+  notas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Publicar y fijar
+        env:
+          META_CUENTAS: ${{ secrets.META_CUENTAS }}
+          GRAPH_VERSION: ${{ vars.GRAPH_VERSION }}
+        run: node facebook-notas.js

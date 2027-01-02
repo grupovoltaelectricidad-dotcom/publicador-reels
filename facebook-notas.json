@@ -1,0 +1,17 @@
+{
+  "marca": "grupoelec",
+  "notas": [
+    {
+      "id": "nota-alemania",
+      "enlace": "https://elektrohandwerk-aktuell.de/artikel/neun-von-zehn-verteilerplaenen-stimmen-nicht-und-warum-das-kein-zeitproblem-ist",
+      "texto": "Abres el cuadro y el plano dice otra cosa. 🔌 ¿Cuántas veces te ha pasado? 👇\n\nUn medio alemán del sector, Elektrohandwerk Aktuell, ha citado a Eduardo, electricista y creador de GrupoElec, en un artículo sobre esto. Según su experiencia, nueve de cada diez planos no coinciden con lo que hay dentro. Y no es por falta de tiempo: es que nadie tiene el encargo de actualizarlos.\n\nEl artículo está en alemán; el navegador te lo traduce.",
+      "fijar": false
+    },
+    {
+      "id": "nota-espana",
+      "enlace": "https://startups-espanolas.es/grupoelec-la-app-de-un-electricista-para-gestionar-empresas-instaladoras/",
+      "texto": "Un electricista echaba en falta una herramienta para llevar su trabajo. Y la hizo él. ⚡\n\nStartups Españolas cuenta la historia de Eduardo y de GrupoElec: presupuestos que el cliente firma en el móvil, obras, equipo y cobros en una sola app.\n\n✅ Gratis hasta el 31 de marzo, sin tarjeta\n📱 iPhone, Android y ordenador\n👉 Pruébala: https://grupoelec.app\n\n¿Qué papeleo te quita más tiempo a ti? Te leemos 👇",
+      "fijar": true
+    }
+  ]
+}
